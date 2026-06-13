@@ -353,7 +353,7 @@ def deactivate_currency(
     }
 
 
-    @app.patch(
+@app.patch(
     "/admin/currency/{code}/activate",
     tags=["Admin"],
     summary="Активировать валюту (только администратор)"

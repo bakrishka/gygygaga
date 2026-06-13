@@ -131,12 +131,13 @@ def get_all_currencies(db: Session):
         Currency.is_active == 1
     ).first()
 
-    def create_currency(db: Session, currency: CurrencyCreate):
+def create_currency(db: Session, currency: CurrencyCreate):
+    """Создать новую валюту (по умолчанию активна)"""
     db_currency = Currency(
         code=currency.code.upper(),
         full_name=currency.full_name,
         sign=currency.sign,
-        is_active=1  # по умолчанию активна
+        is_active=1
     )
     db.add(db_currency)
     db.commit()
