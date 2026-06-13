@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    container_name: currency-exchange-api
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=False
+    volumes:
+      # Сохраняем базу данных, чтобы она не терялась при пересборке
+      - ./currencies.db:/app/currencies.db
+    restart: unless-stopped
