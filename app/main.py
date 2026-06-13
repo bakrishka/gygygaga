@@ -42,6 +42,20 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+from fastapi.middleware.cors import CORSMiddleware
+
+# Настройка CORS — разрешаем доступ с определённых доменов
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",      # React / фронтенд (разработка)
+        "http://127.0.0.1:3000",
+        "https://yourdomain.com",     # Production домен (замени на свой)
+    ],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 # ========== Корневой эндпоинт ==========
 
@@ -236,3 +250,130 @@ def convert(
         amount=amount,
         converted_amount=converted_amount,
     )
+
+
+# Импортируем auth
+from app.auth import verify_admin, verify_api_key
+
+# ========== Защищённые эндпоинты (только для администратора) ==========
+
+@app.post(
+    "/admin/reset-rates",
+    tags=["Admin"],
+    summary="Сбросить все курсы (только администратор)"
+)
+def reset_all_rates(
+    admin: str = Depends(verify_admin),
+    db: Session = Depends(get_db)
+):
+    from app.models import ExchangeRate
+
+    count = db.query(ExchangeRate).delete()
+    db.commit()
+
+    return {
+        "status": "success",
+        "message": f"Удалено курсов: {count}",
+        "admin": admin
+    }
+
+
+@app.get(
+    "/admin/stats",
+    tags=["Admin"],
+    summary="Статистика системы (только администратор)"
+)
+def get_system_stats(
+    admin: str = Depends(verify_admin),
+    db: Session = Depends(get_db)
+):
+    import os
+
+    from app.models import Currency, ExchangeRate
+
+    currencies_count = db.query(Currency).count()
+    rates_count = db.query(ExchangeRate).count()
+
+    db_size = 0
+    if os.path.exists("currencies.db"):
+        db_size = os.path.getsize("currencies.db") / 1024
+
+    return {
+        "currencies_count": currencies_count,
+        "exchange_rates_count": rates_count,
+        "database_size_kb": round(db_size, 2),
+        "timestamp": __import__('datetime').datetime.now().isoformat()
+    }
+
+
+@app.get(
+    "/mobile/rates",
+    tags=["Mobile"],
+    summary="Список курсов для мобильного приложения (с API-ключом)"
+)
+def get_mobile_rates(
+    api_key: str = Depends(verify_api_key),
+    db: Session = Depends(get_db)
+):
+    rates = crud.get_all_exchange_rates(db)
+
+    return [
+        {
+            "from": rate.base_currency.code,
+            "to": rate.target_currency.code,
+            "rate": str(rate.rate)
+        }
+        for rate in rates
+    ]
+
+
+@app.patch(
+    "/admin/currency/{code}/deactivate",
+    tags=["Admin"],
+    summary="Деактивировать валюту (только администратор)"
+)
+def deactivate_currency(
+    code: str,
+    admin: str = Depends(verify_admin),
+    db: Session = Depends(get_db)
+):
+    from app.models import Currency
+
+    currency = db.query(Currency).filter(Currency.code == code.upper()).first()
+    if not currency:
+        raise HTTPException(status_code=404, detail="Валюта не найдена")
+
+    currency.is_active = 0
+    db.commit()
+
+    return {
+        "status": "success",
+        "message": f"Валюта {code.upper()} деактивирована",
+        "admin": admin
+    }
+
+
+    @app.patch(
+    "/admin/currency/{code}/activate",
+    tags=["Admin"],
+    summary="Активировать валюту (только администратор)"
+)
+def activate_currency(
+    code: str,
+    admin: str = Depends(verify_admin),
+    db: Session = Depends(get_db)
+):
+    from app.models import Currency
+
+    currency = db.query(Currency).filter(Currency.code == code.upper()).first()
+    if not currency:
+        raise HTTPException(status_code=404, detail="Валюта не найдена")
+
+    currency.is_active = 1
+    db.commit()
+
+    return {
+        "status": "success",
+        "message": f"Валюта {code.upper()} активирована",
+        "admin": admin
+    }

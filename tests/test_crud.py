@@ -121,3 +121,39 @@ class TestExchangeRateCRUD:
 
         assert updated is not None
         assert updated.rate == Decimal("0.95")
+
+        def test_create_currency_inactive(db_session):
+    """Тест создания неактивной валюты"""
+    from app.crud import create_currency
+    from app.schemas import CurrencyCreate
+
+    currency_data = CurrencyCreate(
+        code="TST",
+        full_name="Test Currency",
+        sign="₿"
+    )
+    currency = create_currency(db_session, currency_data)
+    
+    # По умолчанию валюта активна
+    assert currency.is_active == 1
+
+
+def test_get_all_currencies_only_active(db_session):
+    """Тест, что get_all_currencies возвращает только активные валюты"""
+    from app.crud import create_currency, get_all_currencies
+    from app.models import Currency
+    from app.schemas import CurrencyCreate
+
+    # Создаём активную и неактивную валюту
+    active = create_currency(db_session, CurrencyCreate(code="ACT", full_name="Active", sign="$"))
+    inactive = create_currency(db_session, CurrencyCreate(code="INA", full_name="Inactive", sign="₿"))
+    
+    # Деактивируем вторую
+    inactive.is_active = 0
+    db_session.commit()
+
+    currencies = get_all_currencies(db_session)
+    codes = [c.code for c in currencies]
+
+    assert "ACT" in codes
+    assert "INA" not in codes

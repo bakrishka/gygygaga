@@ -22,6 +22,8 @@ class Currency(Base):
     full_name = Column(String(100), nullable=False)
     sign = Column(String(10), nullable=False)
 
+    is_active = Column(Integer, default=1, nullable=False)  # 1 = активна, 0 = неактивна
+
     # Связи
     base_rates = relationship(
         "ExchangeRate",

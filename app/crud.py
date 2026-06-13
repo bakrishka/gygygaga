@@ -119,3 +119,26 @@ def update_exchange_rate(
     db.commit()
     db.refresh(rate)
     return rate
+
+def get_all_currencies(db: Session):
+    """Получить все активные валюты"""
+    return db.query(Currency).filter(Currency.is_active == 1).all()
+
+    def get_currency_by_code(db: Session, code: str):
+    """Получить валюту по коду (только активную)"""
+    return db.query(Currency).filter(
+        Currency.code == code.upper(),
+        Currency.is_active == 1
+    ).first()
+
+    def create_currency(db: Session, currency: CurrencyCreate):
+    db_currency = Currency(
+        code=currency.code.upper(),
+        full_name=currency.full_name,
+        sign=currency.sign,
+        is_active=1  # по умолчанию активна
+    )
+    db.add(db_currency)
+    db.commit()
+    db.refresh(db_currency)
+    return db_currency
