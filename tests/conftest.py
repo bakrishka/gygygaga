@@ -1,85 +1,68 @@
-"""
-Общие фикстуры для всех тестов.
-Pytest автоматически подхватывает этот файл.
-"""
-
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 from fastapi.testclient import TestClient
 
-from app.database import Base, get_db
+from app.database import get_db
 from app.main import app
-from app import crud
-from app.schemas import CurrencyCreate, ExchangeRateCreate
 
 
-@pytest.fixture(scope="function")
-def db_session():
-    """
-    Создаёт тестовую БД в памяти (SQLite :memory:).
-    Каждый тест получает ЧИСТУЮ БД.
-    """
+@pytest.fixture(scope="function", autouse=True)
+def setup_database():
+    """Создаёт таблицы перед каждым тестом"""
     engine = create_engine(
-        "sqlite:///:memory:", 
-        connect_args={"check_same_thread": False}
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
     )
-    Base.metadata.create_all(bind=engine)
-    
-    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-    db = TestingSessionLocal()
-    
-    try:
-        yield db
-    finally:
-        db.close()
+
+    with engine.begin() as conn:
+        # Таблица валют
+        conn.execute(text("""
+            CREATE TABLE currencies (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code VARCHAR(3) UNIQUE NOT NULL,
+                full_name VARCHAR(100) NOT NULL,
+                sign VARCHAR(10)
+            )
+        """))
+
+        # Таблица курсов (с base_currency_id / target_currency_id)
+        conn.execute(text("""
+            CREATE TABLE exchange_rates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                base_currency_id INTEGER NOT NULL,
+                target_currency_id INTEGER NOT NULL,
+                rate DECIMAL(18, 8) NOT NULL,
+                FOREIGN KEY (base_currency_id) REFERENCES currencies(id),
+                FOREIGN KEY (target_currency_id) REFERENCES currencies(id),
+                UNIQUE (base_currency_id, target_currency_id)
+            )
+        """))
+
+    import app.database as db_module
+    db_module.engine = engine
+
+    yield
 
 
 @pytest.fixture(scope="function")
-def client(db_session):
-    """
-    Тестовый клиент FastAPI, который использует нашу тестовую БД.
-    """
+def client(setup_database):
+    """Тестовый клиент"""
+    from app.database import engine
+
     def override_get_db():
+        TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        db = TestingSessionLocal()
         try:
-            yield db_session
+            yield db
         finally:
-            pass
-    
+            db.close()
+
     app.dependency_overrides[get_db] = override_get_db
-    
+
     with TestClient(app) as test_client:
         yield test_client
-    
+
     app.dependency_overrides.clear()
-
-
-@pytest.fixture
-def sample_currencies(db_session):
-    """Создаёт тестовые валюты: USD, EUR, RUB"""
-    currencies_data = [
-        CurrencyCreate(code="USD", full_name="US Dollar", sign="$"),
-        CurrencyCreate(code="EUR", full_name="Euro", sign="€"),
-        CurrencyCreate(code="RUB", full_name="Russian Ruble", sign="₽"),
-    ]
-    
-    currencies = {}
-    for data in currencies_data:
-        currency = crud.create_currency(db_session, data)
-        currencies[currency.code] = currency
-    return currencies
-
-
-@pytest.fixture
-def sample_exchange_rates(db_session, sample_currencies):
-    """Создаёт тестовые курсы"""
-    rates_data = [
-        ExchangeRateCreate(base_currency_code="USD", target_currency_code="EUR", rate=0.92),
-        ExchangeRateCreate(base_currency_code="USD", target_currency_code="RUB", rate=92.50),
-    ]
-    
-    rates = []
-    for data in rates_data:
-        rate = crud.create_exchange_rate(db_session, data)
-        rates.append(rate)
-    return rates

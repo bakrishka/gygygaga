@@ -17,7 +17,7 @@ from app import crud, calculator
 from app.schemas import (
     CurrencyCreate, CurrencyResponse,
     ExchangeRateCreate, ExchangeRateResponse, ExchangeRateUpdate,
-    ExchangeRequest, ExchangeResponse
+    ExchangeResponse
 )
 from app.models import Currency
 
@@ -133,10 +133,10 @@ def get_exchange_rate(pair: str, db: Session = Depends(get_db)):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Пара должна быть строкой из 6 символов (например, USDEUR)"
         )
-    
+
     base_code = pair[:3]
     target_code = pair[3:]
-    
+
     rate = crud.get_exchange_rate_by_pair(db, base_code, target_code)
     if not rate:
         raise HTTPException(
@@ -173,8 +173,8 @@ def create_exchange_rate(rate_data: ExchangeRateCreate, db: Session = Depends(ge
     summary="Обновить курс по паре"
 )
 def update_exchange_rate(
-    pair: str, 
-    update_data: ExchangeRateUpdate, 
+    pair: str,
+    update_data: ExchangeRateUpdate,
     db: Session = Depends(get_db)
 ):
     """PATCH /exchangeRate/USDEUR — обновить курс"""
@@ -183,7 +183,7 @@ def update_exchange_rate(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Пара должна быть строкой из 6 символов"
         )
-    
+
     updated = crud.update_exchange_rate(db, pair, update_data.rate)
     if not updated:
         raise HTTPException(
@@ -203,8 +203,9 @@ def update_exchange_rate(
 )
 def convert(
     from_code: str = Query(..., alias="from", min_length=3, max_length=3),
-    to_code: str = Query(..., min_length=3, max_length=3),
-    amount: Decimal = Query(..., gt=0)
+    to_code: str = Query(..., alias="to", min_length=3, max_length=3),
+    amount: Decimal = Query(..., gt=Decimal("0")),
+    db: Session = Depends(get_db)
 ):
     """GET /exchange?from=USD&to=EUR&amount=100 — конвертация"""
     from_code = from_code.upper()
@@ -212,13 +213,13 @@ def convert(
 
     try:
         converted_amount, method = calculator.convert_currency(
-            db=None, from_code=from_code, to_code=to_code, amount=amount
+            db, from_code, to_code, amount
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
-    from_currency = crud.get_currency_by_code(db=None, code=from_code)
-    to_currency = crud.get_currency_by_code(db=None, code=to_code)
+    from_currency = crud.get_currency_by_code(db, from_code)
+    to_currency = crud.get_currency_by_code(db, to_code)
 
     rate = (converted_amount / amount).quantize(Decimal("0.000001"))
 
