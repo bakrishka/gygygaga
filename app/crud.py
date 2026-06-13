@@ -60,7 +60,6 @@ def get_exchange_rate_by_pair(db: Session, base_code: str, target_code: str):
 
 def create_exchange_rate(db: Session, rate_data: ExchangeRateCreate):
     """Создать новый курс"""
-    
 
     base_currency = get_currency_by_code(db, rate_data.base_currency_code)
     target_currency = get_currency_by_code(db, rate_data.target_currency_code)
