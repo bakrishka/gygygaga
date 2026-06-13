@@ -3,7 +3,7 @@
 Соответствуют ER-диаграмме из docs/er_diagram.md
 """
 
-from sqlalchemy import Column, Integer, String, Numeric, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -14,6 +14,7 @@ class Currency(Base):
     Модель валюты.
     Таблица: currencies
     """
+
     __tablename__ = "currencies"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -26,13 +27,13 @@ class Currency(Base):
         "ExchangeRate",
         foreign_keys="ExchangeRate.base_currency_id",
         back_populates="base_currency",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
     )
     target_rates = relationship(
         "ExchangeRate",
         foreign_keys="ExchangeRate.target_currency_id",
         back_populates="target_currency",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self):
@@ -44,6 +45,7 @@ class ExchangeRate(Base):
     Модель курса обмена.
     Таблица: exchange_rates
     """
+
     __tablename__ = "exchange_rates"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -53,19 +55,17 @@ class ExchangeRate(Base):
 
     # Уникальность пары
     __table_args__ = (
-        UniqueConstraint('base_currency_id', 'target_currency_id', name='uq_currency_pair'),
+        UniqueConstraint(
+            "base_currency_id", "target_currency_id", name="uq_currency_pair"
+        ),
     )
 
     # Связи
     base_currency = relationship(
-        "Currency",
-        foreign_keys=[base_currency_id],
-        back_populates="base_rates"
+        "Currency", foreign_keys=[base_currency_id], back_populates="base_rates"
     )
     target_currency = relationship(
-        "Currency",
-        foreign_keys=[target_currency_id],
-        back_populates="target_rates"
+        "Currency", foreign_keys=[target_currency_id], back_populates="target_rates"
     )
 
     def __repr__(self):

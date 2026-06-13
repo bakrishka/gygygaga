@@ -7,19 +7,20 @@ from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import List
 
-from fastapi import FastAPI, Depends, HTTPException, status, Query
-from sqlalchemy.orm import Session
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
-from app.database import engine, Base, get_db
-from app.config import config
-from app import crud, calculator
+from app import calculator, crud
+from app.database import Base, engine, get_db
 from app.schemas import (
-    CurrencyCreate, CurrencyResponse,
-    ExchangeRateCreate, ExchangeRateResponse, ExchangeRateUpdate,
-    ExchangeResponse
+    CurrencyCreate,
+    CurrencyResponse,
+    ExchangeRateCreate,
+    ExchangeRateResponse,
+    ExchangeRateUpdate,
+    ExchangeResponse,
 )
-from app.models import Currency
 
 
 @asynccontextmanager
@@ -44,6 +45,7 @@ app = FastAPI(
 
 # ========== Корневой эндпоинт ==========
 
+
 @app.get("/", tags=["System"])
 def root():
     """Информация о сервере"""
@@ -54,18 +56,19 @@ def root():
             "currencies": "/currencies",
             "exchange_rates": "/exchangeRates",
             "convert": "/exchange?from=USD&to=EUR&amount=100",
-            "docs": "/docs"
-        }
+            "docs": "/docs",
+        },
     }
 
 
 # ========== Эндпоинты для валют (Currencies) ==========
 
+
 @app.get(
     "/currencies",
     response_model=List[CurrencyResponse],
     tags=["Currencies"],
-    summary="Получить список всех валют"
+    summary="Получить список всех валют",
 )
 def get_currencies(db: Session = Depends(get_db)):
     """GET /currencies — список всех валют"""
@@ -76,7 +79,7 @@ def get_currencies(db: Session = Depends(get_db)):
     "/currency/{code}",
     response_model=CurrencyResponse,
     tags=["Currencies"],
-    summary="Получить одну валюту по коду"
+    summary="Получить одну валюту по коду",
 )
 def get_currency(code: str, db: Session = Depends(get_db)):
     """GET /currency/USD — получить валюту по коду"""
@@ -84,7 +87,7 @@ def get_currency(code: str, db: Session = Depends(get_db)):
     if not currency:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Валюта с кодом {code} не найдена"
+            detail=f"Валюта с кодом {code} не найдена",
         )
     return currency
 
@@ -94,7 +97,7 @@ def get_currency(code: str, db: Session = Depends(get_db)):
     response_model=CurrencyResponse,
     status_code=status.HTTP_201_CREATED,
     tags=["Currencies"],
-    summary="Создать новую валюту"
+    summary="Создать новую валюту",
 )
 def create_currency(currency: CurrencyCreate, db: Session = Depends(get_db)):
     """POST /currencies — создание новой валюты"""
@@ -103,17 +106,18 @@ def create_currency(currency: CurrencyCreate, db: Session = Depends(get_db)):
     except IntegrityError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Валюта с кодом {currency.code} уже существует"
+            detail=f"Валюта с кодом {currency.code} уже существует",
         )
 
 
 # ========== Эндпоинты для курсов (Exchange Rates) ==========
 
+
 @app.get(
     "/exchangeRates",
     response_model=List[ExchangeRateResponse],
     tags=["Exchange Rates"],
-    summary="Получить список всех курсов"
+    summary="Получить список всех курсов",
 )
 def get_exchange_rates(db: Session = Depends(get_db)):
     """GET /exchangeRates — список всех курсов"""
@@ -124,14 +128,14 @@ def get_exchange_rates(db: Session = Depends(get_db)):
     "/exchangeRate/{pair}",
     response_model=ExchangeRateResponse,
     tags=["Exchange Rates"],
-    summary="Получить курс по паре (например USDEUR)"
+    summary="Получить курс по паре (например USDEUR)",
 )
 def get_exchange_rate(pair: str, db: Session = Depends(get_db)):
     """GET /exchangeRate/USDEUR — получить курс по паре"""
     if len(pair) != 6:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Пара должна быть строкой из 6 символов (например, USDEUR)"
+            detail="Пара должна быть строкой из 6 символов (например, USDEUR)",
         )
 
     base_code = pair[:3]
@@ -141,7 +145,7 @@ def get_exchange_rate(pair: str, db: Session = Depends(get_db)):
     if not rate:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Курс {base_code} → {target_code} не найден"
+            detail=f"Курс {base_code} → {target_code} не найден",
         )
     return rate
 
@@ -151,7 +155,7 @@ def get_exchange_rate(pair: str, db: Session = Depends(get_db)):
     response_model=ExchangeRateResponse,
     status_code=status.HTTP_201_CREATED,
     tags=["Exchange Rates"],
-    summary="Создать новый курс"
+    summary="Создать новый курс",
 )
 def create_exchange_rate(rate_data: ExchangeRateCreate, db: Session = Depends(get_db)):
     """POST /exchangeRates — создание курса"""
@@ -162,7 +166,10 @@ def create_exchange_rate(rate_data: ExchangeRateCreate, db: Session = Depends(ge
     except IntegrityError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"Курс {rate_data.base_currency_code}→{rate_data.target_currency_code} уже существует"
+            detail=(
+                f"Курс {rate_data.base_currency_code}→"
+                f"{rate_data.target_currency_code} уже существует"
+            ),
         )
 
 
@@ -170,42 +177,41 @@ def create_exchange_rate(rate_data: ExchangeRateCreate, db: Session = Depends(ge
     "/exchangeRate/{pair}",
     response_model=ExchangeRateResponse,
     tags=["Exchange Rates"],
-    summary="Обновить курс по паре"
+    summary="Обновить курс по паре",
 )
 def update_exchange_rate(
-    pair: str,
-    update_data: ExchangeRateUpdate,
-    db: Session = Depends(get_db)
+    pair: str, update_data: ExchangeRateUpdate, db: Session = Depends(get_db)
 ):
     """PATCH /exchangeRate/USDEUR — обновить курс"""
     if len(pair) != 6:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Пара должна быть строкой из 6 символов"
+            detail="Пара должна быть строкой из 6 символов",
         )
 
     updated = crud.update_exchange_rate(db, pair, update_data.rate)
     if not updated:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Курс {pair[:3]} → {pair[3:]} не найден"
+            detail=f"Курс {pair[:3]} → {pair[3:]} не найден",
         )
     return updated
 
 
 # ========== Эндпоинт конвертации (главная бизнес-логика) ==========
 
+
 @app.get(
     "/exchange",
     response_model=ExchangeResponse,
     tags=["Exchange"],
-    summary="Конвертировать валюту"
+    summary="Конвертировать валюту",
 )
 def convert(
     from_code: str = Query(..., alias="from", min_length=3, max_length=3),
     to_code: str = Query(..., alias="to", min_length=3, max_length=3),
     amount: Decimal = Query(..., gt=Decimal("0")),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
 ):
     """GET /exchange?from=USD&to=EUR&amount=100 — конвертация"""
     from_code = from_code.upper()
@@ -228,5 +234,5 @@ def convert(
         target_currency=to_currency,
         rate=rate,
         amount=amount,
-        converted_amount=converted_amount
+        converted_amount=converted_amount,
     )

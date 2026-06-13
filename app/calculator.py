@@ -1,15 +1,13 @@
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Optional, Tuple
+
 from sqlalchemy.orm import Session
 
 from app.crud import get_currency_by_code, get_exchange_rate_by_pair
 
 
 def convert_currency(
-    db: Session,
-    from_code: str,
-    to_code: str,
-    amount: Decimal
+    db: Session, from_code: str, to_code: str, amount: Decimal
 ) -> Tuple[Optional[Decimal], str]:
 
     if amount <= 0:
@@ -24,7 +22,7 @@ def convert_currency(
         raise ValueError(f"Валюта {to_code} не найдена")
 
     if from_code.upper() == to_code.upper():
-        converted = amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        converted = amount.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         return converted, "same_currency"
 
     rate = None
@@ -77,7 +75,9 @@ def convert_currency(
     return converted, method
 
 
-def get_cross_rate_via_usd(db: Session, from_code: str, to_code: str) -> Optional[Decimal]:
+def get_cross_rate_via_usd(
+    db: Session, from_code: str, to_code: str
+) -> Optional[Decimal]:
     try:
         converted, _ = convert_currency(db, from_code, to_code, Decimal("1"))
         return converted

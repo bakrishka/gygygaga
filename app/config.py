@@ -9,14 +9,12 @@ from pathlib import Path
 # Корень проекта (папка, где лежит этот файл)
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+
 class Config:
     """Класс с настройками приложения"""
 
     # База данных
-    DATABASE_URL = os.getenv(
-        "DATABASE_URL",
-        f"sqlite:///{BASE_DIR}/currencies.db"
-    )
+    DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR}/currencies.db")
 
     # Сервер
     HOST = os.getenv("HOST", "127.0.0.1")

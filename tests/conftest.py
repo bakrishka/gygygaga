@@ -1,8 +1,8 @@
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
-from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.main import app
@@ -19,17 +19,23 @@ def setup_database():
 
     with engine.begin() as conn:
         # Таблица валют
-        conn.execute(text("""
+        conn.execute(
+            text(
+                """
             CREATE TABLE currencies (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 code VARCHAR(3) UNIQUE NOT NULL,
                 full_name VARCHAR(100) NOT NULL,
                 sign VARCHAR(10)
             )
-        """))
+        """
+            )
+        )
 
         # Таблица курсов (с base_currency_id / target_currency_id)
-        conn.execute(text("""
+        conn.execute(
+            text(
+                """
             CREATE TABLE exchange_rates (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 base_currency_id INTEGER NOT NULL,
@@ -39,9 +45,12 @@ def setup_database():
                 FOREIGN KEY (target_currency_id) REFERENCES currencies(id),
                 UNIQUE (base_currency_id, target_currency_id)
             )
-        """))
+        """
+            )
+        )
 
     import app.database as db_module
+
     db_module.engine = engine
 
     yield
@@ -53,7 +62,9 @@ def client(setup_database):
     from app.database import engine
 
     def override_get_db():
-        TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        TestingSessionLocal = sessionmaker(
+            autocommit=False, autoflush=False, bind=engine
+        )
         db = TestingSessionLocal()
         try:
             yield db
